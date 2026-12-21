@@ -85,6 +85,8 @@ def test_get_forecast_by_coords_returns_data_and_card(env):
     assert len(d["daily"]) == 3 and d["daily"][2]["condition"] == "Thunderstorm"
     assert d["card"] == "image"
     assert d["card_url"].startswith("http://weather.test:8000/img/") and d["card_markdown"].startswith("![weather")
+    # §9: the client renders the image card from the result itself, so the note asks only for a caption.
+    assert "caption" in d["note"] and "include" not in d["note"].lower()
     assert not any(p.endswith("/search") for p, _ in fake.calls)  # coords given: no geocode
 
 
@@ -119,6 +121,8 @@ def _assert_text_card(d: dict) -> None:
     assert lines[0].startswith("┌") and lines[-1].startswith("└")
     assert len({_width(line) for line in lines}) == 1, "text card frame is ragged"
     assert "Thunderstorm" in md and "Pichincha" not in md  # coords given: place is the coordinates
+    # §9: nothing else draws a text card, so the model must include it.
+    assert "include" in d["note"] and "unchanged" in d["note"]
 
 
 def test_stdio_auto_gives_text_card_even_with_public_url(env):

@@ -32,12 +32,14 @@ daily forecast) and geocode (place name -> coordinates).
 
 get_forecast returns, in its text block, the structured weather DATA (temperatures, precipitation, wind,
 per-day forecast) for you to reason over and answer in the user's language. It ALSO returns a weather
-CARD as a ready `card_markdown` string: include that markdown in your reply, unchanged, so the user sees
-the card. `card` picks its form: "image" = a short-lived image LINK (`card_url`; not base64, ~zero
-context), "text" = a monospace text card in a ```text fence (for clients that can't show images, like a
-terminal), "none" = data only. The default "auto" uses an image when this server can serve one and text
-otherwise. If your client doesn't display images from links, ask for card="text". The result's `card`
-field says which form you got.
+CARD in `card_markdown`. `card` picks its form: "image" = a short-lived image LINK (`card_url`; not
+base64, ~zero context), "text" = a monospace text card in a ```text fence (for clients that can't show
+images, like a terminal), "none" = data only. The default "auto" uses an image when this server can serve
+one and text otherwise. If your client doesn't display images from links, ask for card="text".
+What to do with the card depends on its form; the result's `card` field says which you got and its `note`
+says what to do: an image card is shown by the client automatically, so reply with a short caption and
+don't repeat the link; a text card is drawn by nothing else, so include `card_markdown` in your reply,
+unchanged.
 
 Pass a place name as `location` ("Quito", "Berlin"), or exact `latitude`+`longitude`. With neither, a
 configured default location is used. `units` is "metric" (default) or "imperial". `days` is 1..16.
@@ -97,6 +99,10 @@ def _save_card(settings: Settings, png: bytes) -> str:
 
 
 CARD_MODES = ("auto", "image", "text", "none")
+CARD_NOTES = {
+    "image": "the client shows this card automatically — reply with a short caption, don't repeat the link.",
+    "text": "include `card_markdown` in your reply, unchanged, so the user sees the card.",
+}
 
 
 def build_server(settings: Settings, transport: str = "http") -> MCPServer:
@@ -118,8 +124,9 @@ def build_server(settings: Settings, transport: str = "http") -> MCPServer:
         card: str = "auto",
     ) -> list[Any]:
         """Current conditions + an N-day daily forecast for a place. Returns the structured DATA in the
-        text block (for you to answer from) and a weather card as `card_markdown`: include that markdown
-        in your reply, unchanged, so the user sees the card.
+        text block (for you to answer from) and a weather card as `card_markdown`. Follow the result's
+        `note`: an image card is shown by the client automatically (reply with a short caption, don't
+        repeat the link); a text card must be included in your reply, unchanged.
 
         Args:
             location: a place name ("Quito", "Berlin, DE"); geocoded via Open-Meteo. Ignored if
@@ -178,8 +185,11 @@ def build_server(settings: Settings, transport: str = "http") -> MCPServer:
         except Exception as e:  # noqa: BLE001 - a card failure must not fail the data result
             out.pop("card_markdown", None)
             out["card_error"] = f"card render failed: {e}"
+        # The note depends on the form (mcp-server-standard §9): the client renders an image card from the
+        # result itself, so telling the model to echo it would duplicate it and contradict the client's own
+        # "don't output a markdown image link" guidance. Nothing renders a text card but the model's reply.
         if "card_markdown" in out:
-            out["note"] = "include `card_markdown` in your reply, unchanged, so the user sees the card."
+            out["note"] = CARD_NOTES[mode]
         return _text(out)
 
     @mcp.tool(title="Geocode place", annotations=_read_hints("Geocode place", open_world=True),

@@ -26,9 +26,14 @@ as igepn-mcp / news-mcp.
   forge-mcp's full-res images. `WEATHER_PUBLIC_URL` **must be browser-reachable** — OWUI loads the card
   client-side, so it can't be an internal container IP; use a LAN DNS name or `host:port` the user's
   browser can reach. Without `WEATHER_PUBLIC_URL` set, `card="auto"` gives the text card instead.
-- **`card_markdown` in the result + a docstring instruction** so the model embeds the card in its reply.
-  That's how the human sees the image without the bytes entering model context. Both card forms use the
-  same field, so the model's instruction doesn't depend on which one it got.
+- **`card_markdown` in the result for both forms; the `note` depends on the form** (standard §9). A client
+  such as llaminGO draws an image card from the result's `card_markdown` itself, not from the model's
+  reply, and tells the model not to output a markdown image link. Telling the model to "include it
+  unchanged" then contradicts the client: a small model duplicates the card, a capable one reads the
+  conflict as a possible prompt injection. So `card="image"` → note "shown automatically — reply with a
+  short caption, don't repeat the link"; `card="text"` → note "include `card_markdown` unchanged" (nothing
+  else draws a text fence). Keep `card_markdown` in image results: removing it makes the card disappear on
+  llaminGO. The fix is the instruction, not the payload; tests pin both notes.
 - **Text card where no link can work** (textcard.py). Over stdio nothing serves `/img/<token>`, so an image
   link would be dead; `card="auto"` therefore resolves by **transport + `WEATHER_PUBLIC_URL`**
   (`build_server(settings, transport)`), not by guessing the client. Transport alone doesn't identify the
