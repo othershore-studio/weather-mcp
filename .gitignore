@@ -6,3 +6,4 @@ data/
 out/
 *.png
 *.jpg
+.mcp.json

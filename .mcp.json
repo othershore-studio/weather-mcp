@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "weather": {
-      "command": "uv",
-      "args": ["run", "--system-certs", "weather-mcp", "serve"]
-    }
-  }
-}
