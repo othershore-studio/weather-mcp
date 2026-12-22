@@ -85,9 +85,23 @@ def test_get_forecast_by_coords_returns_data_and_card(env):
     assert len(d["daily"]) == 3 and d["daily"][2]["condition"] == "Thunderstorm"
     assert d["card"] == "image"
     assert d["card_url"].startswith("http://weather.test:8000/img/") and d["card_markdown"].startswith("![weather")
-    # §9: the client renders the image card from the result itself, so the note asks only for a caption.
-    assert "caption" in d["note"] and "include" not in d["note"].lower()
+    # §9: the server can't know whether the client draws the image, so the note defers to the client:
+    # caption if the client says it's shown, otherwise include the card.
+    assert "caption" in d["note"] and "if your client says" in d["note"] and "otherwise include" in d["note"]
     assert not any(p.endswith("/search") for p, _ in fake.calls)  # coords given: no geocode
+
+
+def test_image_card_also_comes_as_a_typed_link_for_the_user(env):
+    _, s = env
+    res = asyncio.run(build_server(s).call_tool("get_forecast", {"latitude": -0.18, "longitude": -78.47}))
+    d = json.loads(next(c for c in res.content if c.type == "text").text)
+    links = [c for c in res.content if c.type == "resource_link"]
+    assert len(links) == 1 and links[0].uri == d["card_url"]
+    wire = links[0].model_dump(by_alias=True, exclude_none=True)
+    assert wire["mimeType"] == "image/png" and wire["annotations"]["audience"] == ["user"]
+    text_res = asyncio.run(build_server(s).call_tool("get_forecast",
+                                                     {"latitude": -0.18, "longitude": -78.47, "card": "text"}))
+    assert not [c for c in text_res.content if c.type == "resource_link"]  # no image, no link
 
 
 def test_get_forecast_by_location_geocodes_then_forecasts(env):

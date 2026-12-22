@@ -30,10 +30,19 @@ as igepn-mcp / news-mcp.
   such as llaminGO draws an image card from the result's `card_markdown` itself, not from the model's
   reply, and tells the model not to output a markdown image link. Telling the model to "include it
   unchanged" then contradicts the client: a small model duplicates the card, a capable one reads the
-  conflict as a possible prompt injection. So `card="image"` → note "shown automatically — reply with a
-  short caption, don't repeat the link"; `card="text"` → note "include `card_markdown` unchanged" (nothing
-  else draws a text fence). Keep `card_markdown` in image results: removing it makes the card disappear on
-  llaminGO. The fix is the instruction, not the payload; tests pin both notes.
+  conflict as a possible prompt injection. But asserting the opposite ("shown automatically") was wrong in
+  Claude Code, which draws nothing. The same server serves both, and the server can't know which client
+  draws images (keeping a list of client names doesn't scale). So the image note **yields to the client**:
+  "if your client says this image is already shown, reply with a short caption; otherwise include
+  `card_markdown` unchanged". The tool never contradicts the host, because it tells the model the host
+  wins. `card="text"` → always "include `card_markdown` unchanged" (nothing else draws a text fence). Keep
+  `card_markdown` in image results: removing it makes the card disappear on llaminGO. Tests pin both notes.
+- **The image is also a typed `resource_link` block** (uri = `card_url`, `image/png`, annotations
+  `audience: ["user"]`), next to the JSON text block. That is the spec's standard way to point at
+  out-of-band content, so a client that understands typed content can draw the card without parsing our
+  JSON. Not yet verified how llaminGO / Claude Code display it — if one shows the card twice, that's the
+  place to look. The next standard step, when a client used here supports it, is MCP Apps (the client
+  advertises it in `capabilities.extensions` at initialize — a real signal, unlike client names).
 - **Text card where no link can work** (textcard.py). Over stdio nothing serves `/img/<token>`, so an image
   link would be dead; `card="auto"` therefore resolves by **transport + `WEATHER_PUBLIC_URL`**
   (`build_server(settings, transport)`), not by guessing the client. Transport alone doesn't identify the

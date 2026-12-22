@@ -19,7 +19,7 @@ import time
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
-from mcp.types import TextContent, ToolAnnotations
+from mcp.types import Annotations, ResourceLink, TextContent, ToolAnnotations
 
 from .card import render_card
 from .config import Settings
@@ -37,9 +37,9 @@ base64, ~zero context), "text" = a monospace text card in a ```text fence (for c
 images, like a terminal), "none" = data only. The default "auto" uses an image when this server can serve
 one and text otherwise. If your client doesn't display images from links, ask for card="text".
 What to do with the card depends on its form; the result's `card` field says which you got and its `note`
-says what to do: an image card is shown by the client automatically, so reply with a short caption and
-don't repeat the link; a text card is drawn by nothing else, so include `card_markdown` in your reply,
-unchanged.
+says what to do. For an image card your client's own guidance wins: if it says the image is already shown
+to the user, reply with a short caption and don't repeat the link; otherwise include `card_markdown` in
+your reply, unchanged. A text card is drawn by nothing else, so always include `card_markdown` unchanged.
 
 Pass a place name as `location` ("Quito", "Berlin"), or exact `latitude`+`longitude`. With neither, a
 configured default location is used. `units` is "metric" (default) or "imperial". `days` is 1..16.
@@ -100,7 +100,10 @@ def _save_card(settings: Settings, png: bytes) -> str:
 
 CARD_MODES = ("auto", "image", "text", "none")
 CARD_NOTES = {
-    "image": "the client shows this card automatically — reply with a short caption, don't repeat the link.",
+    # The server can't know whether this client draws images itself (llaminGO does, Claude Code doesn't),
+    # so the note defers to the client's own guidance instead of asserting either way (standard §9).
+    "image": ("if your client says this image is already shown to the user, reply with a short caption and "
+              "don't repeat the link; otherwise include `card_markdown` in your reply, unchanged."),
     "text": "include `card_markdown` in your reply, unchanged, so the user sees the card.",
 }
 
@@ -125,8 +128,8 @@ def build_server(settings: Settings, transport: str = "http") -> MCPServer:
     ) -> list[Any]:
         """Current conditions + an N-day daily forecast for a place. Returns the structured DATA in the
         text block (for you to answer from) and a weather card as `card_markdown`. Follow the result's
-        `note`: an image card is shown by the client automatically (reply with a short caption, don't
-        repeat the link); a text card must be included in your reply, unchanged.
+        `note`: for an image card, if your client says it is already shown, reply with a short caption;
+        otherwise include `card_markdown` unchanged. A text card must always be included unchanged.
 
         Args:
             location: a place name ("Quito", "Berlin, DE"); geocoded via Open-Meteo. Ignored if
@@ -185,12 +188,19 @@ def build_server(settings: Settings, transport: str = "http") -> MCPServer:
         except Exception as e:  # noqa: BLE001 - a card failure must not fail the data result
             out.pop("card_markdown", None)
             out["card_error"] = f"card render failed: {e}"
-        # The note depends on the form (mcp-server-standard §9): the client renders an image card from the
-        # result itself, so telling the model to echo it would duplicate it and contradict the client's own
-        # "don't output a markdown image link" guidance. Nothing renders a text card but the model's reply.
+        # The note depends on the form (mcp-server-standard §9): an image card may be drawn by the client
+        # from the result itself, so the note yields to the client's guidance; nothing renders a text card
+        # but the model's reply.
         if "card_markdown" in out:
             out["note"] = CARD_NOTES[mode]
-        return _text(out)
+        content = _text(out)
+        if "card_url" in out:
+            # The same image as a typed MCP block (a link, never bytes — standard §4), marked for the user,
+            # so a client that understands typed content can draw it without parsing our JSON.
+            content.append(ResourceLink(type="resource_link", uri=out["card_url"], name="weather-card.png",
+                                        title=f"Weather in {place}", mime_type="image/png",
+                                        annotations=Annotations(audience=["user"])))
+        return content
 
     @mcp.tool(title="Geocode place", annotations=_read_hints("Geocode place", open_world=True),
               structured_output=False)

@@ -9,7 +9,7 @@ stdio in Claude Code.
 
 | Tool | What it does |
 |---|---|
-| **get_forecast** | Current conditions + an N-day daily forecast for a place (by name or lat/lon). Returns the data as text + the card in `card_markdown`, with a `note` saying what the model should do with it (image: caption only, the client shows it; text: include it unchanged). `card`: `auto` (default), `image`, `text` or `none`. |
+| **get_forecast** | Current conditions + an N-day daily forecast for a place (by name or lat/lon). Returns the data as text + the card in `card_markdown`, with a `note` saying what the model should do with it (image: caption only if the client says it already shows the image, otherwise include it; text: include it unchanged). An image card also comes as a typed `resource_link` block for clients that draw those. `card`: `auto` (default), `image`, `text` or `none`. |
 | **geocode** | Resolve a place name to candidate coordinates (name, region, country, lat/lon, timezone). |
 
 `card="auto"` gives an image link when the server can serve one (streamable-http with `WEATHER_PUBLIC_URL`
