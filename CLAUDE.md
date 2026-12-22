@@ -65,6 +65,9 @@ as igepn-mcp / news-mcp.
   Dockerfile installs `fonts-dejavu-core`), else Segoe UI / Arial / Helvetica, or `WEATHER_CARD_FONT`;
   the built-in font is only the last resort. CJK place names still need a CJK font via `WEATHER_CARD_FONT`.
   Icons are primitives drawn at 2x and downsampled (smooth edges), every shape proportional to its size.
+  The header is laid out on **baselines with measured font heights**, not fixed pixel offsets: DejaVu
+  (deployed) is taller than Segoe UI (local), and fixed offsets crowded "26°C" against the condition
+  line. The details line shrinks (19→15 px) if it would run past the right edge.
 - **The cloud has three UNEQUAL puffs** on a flat base. The first version had two equal round lobes side
   by side, which read as a bust, not a cloud. Keep the asymmetry.
 - **The picture may shorten the place** ("Buenos Aires, Ciudad Autónoma de Buenos Aires, Argentina" →

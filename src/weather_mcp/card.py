@@ -88,6 +88,14 @@ class _Canvas:
     def text(self, xy: tuple[float, float], s: str, size: int, fill, anchor: str = "la") -> None:
         self.d.text((xy[0] * S, xy[1] * S), s, font=_font(size), fill=fill, anchor=anchor)
 
+    def cap(self, size: int) -> float:
+        """Height of a digit above the baseline, measured from the font in use (fonts differ a lot)."""
+        box = _font(size).getbbox("0", anchor="ls")
+        return -box[1] / S
+
+    def descent(self, size: int) -> float:
+        return _font(size).getbbox("gjpqy", anchor="ls")[3] / S
+
     def width(self, s: str, size: int) -> float:
         return self.d.textlength(s, font=_font(size)) / S
 
@@ -213,11 +221,17 @@ def render_card(place: str, data: dict[str, Any]) -> bytes:
     icon_cx = W - PAD - icon_r - 8
     text_w = icon_cx - icon_r - 24 - PAD        # header text never runs under the icon
 
+    # The header is laid out on BASELINES with measured font heights, so the gaps stay the same whichever
+    # system font is found (DejaVu is taller and wider than Segoe UI; fixed offsets crowded "26°C" against
+    # the condition line).
     name, size = _fit_place(c, place, text_w)
-    c.text((PAD, PAD), name, size, FG)
-    c.text((PAD, PAD + 48), cur.get("condition", ""), 22, MUTED)
+    y = PAD + c.cap(size)
+    c.text((PAD, y), name, size, FG, anchor="ls")
+    y += c.descent(size) + 8 + c.cap(22)
+    c.text((PAD, y), cur.get("condition", ""), 22, MUTED, anchor="ls")
+    y += c.descent(22) + 36 + c.cap(80)
     temp = cur.get("temperature")
-    c.text((PAD - 4, PAD + 78), f"{_deg(temp)}{tu}" if temp is not None else "--", 84, FG)
+    c.text((PAD - 4, y), f"{_deg(temp)}{tu}" if temp is not None else "--", 80, FG, anchor="ls")
     _icon(c, cur.get("icon", "cloud"), icon_cx, PAD + 112, icon_r, night=night)
 
     bits = []
@@ -229,10 +243,13 @@ def render_card(place: str, data: dict[str, Any]) -> bytes:
         bits.append(f"Wind {_round(cur['wind_speed'])} {wu} {_compass(cur.get('wind_direction'))}".rstrip())
     if cur.get("precipitation") is not None:
         bits.append(f"Rain {_amount(cur['precipitation'], pu)}")
-    c.text((PAD, PAD + 196), "    ".join(bits), 19, MUTED)
+    details = "    ".join(bits)
+    dsize = next((s for s in (19, 18, 17, 16, 15) if c.width(details, s) <= W - 2 * PAD), 15)
+    y += 38 + c.cap(dsize)
+    c.text((PAD, y), details, dsize, MUTED, anchor="ls")
 
     if daily:
-        y0 = PAD + 236
+        y0 = y + c.descent(dsize) + 22
         c.line([(PAD, y0), (W - PAD, y0)], RULE, 1)
         col_w = (W - 2 * PAD) / len(daily)
         today = (cur.get("time") or "")[:10] or None
