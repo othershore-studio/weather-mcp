@@ -177,3 +177,25 @@ def test_open_meteo_down_is_error(env):
     fake.down = True
     d = _call(s, "get_forecast", {"latitude": 1.0, "longitude": 2.0})
     assert d["status"] == "error" and d["kind"] == "open_meteo"
+
+
+def test_image_card_renders_and_fits_long_place():
+    from PIL import Image
+    import io
+    from weather_mcp.card import H, W, _Canvas, _fit_place, render_card
+    data = {"units": {"temperature": "°C", "wind_speed": "km/h", "precipitation": "mm"},
+            "current": {"time": "2026-12-21T22:30", "temperature": 24.8, "is_day": False, "icon": "rain",
+                        "condition": "Slight rain showers", "wind_speed": 2.5, "wind_direction": 274},
+            "daily": [{"date": f"2026-12-{21 + i}", "temp_max": 30, "temp_min": 20, "icon": k,
+                       "precipitation_sum": 3.0, "precipitation_probability_max": 50}
+                      for i, k in enumerate(["storm", "rain", "snow", "fog", "clear"])]}
+    place = "Buenos Aires, Ciudad Autónoma de Buenos Aires, Argentina"
+    img = Image.open(io.BytesIO(render_card(place, data)))
+    assert img.format == "PNG" and img.size == (W, H)
+    name, _ = _fit_place(_Canvas((0, 0, 0)), place, 400)
+    assert name.startswith("Buenos Aires") and len(name) < len(place)  # shortened, never runs off the card
+
+
+def test_cards_round_half_up():
+    from weather_mcp.textcard import _round
+    assert (_round(2.5), _round(24.8), _round(-0.5), _round(3.4)) == (3, 25, 0, 3)

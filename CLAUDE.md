@@ -50,8 +50,16 @@ as igepn-mcp / news-mcp.
   **openWorld = true** (both reach the public Open-Meteo API — judged by behaviour, not name).
 - **ok / refused / error** result contract (standard §3): a place that matched nothing is a *refused* (with
   `advice`), never an exception; Open-Meteo unreachable is an *error*. Never a silent empty result.
-- **Asset-free card** (card.py): Pillow 11's `ImageFont.load_default(size=...)` + primitive-drawn icons, so
-  there's no bundled TTF/PNG to ship. Good enough to be legible; it's a status card, not art.
+- **No bundled assets, but a system font** (card.py). Pillow's built-in font has **no accented letters**
+  ("Autónoma" drew a missing-glyph box), so the card uses a system TrueType font: DejaVu Sans (the
+  Dockerfile installs `fonts-dejavu-core`), else Segoe UI / Arial / Helvetica, or `WEATHER_CARD_FONT`;
+  the built-in font is only the last resort. CJK place names still need a CJK font via `WEATHER_CARD_FONT`.
+  Icons are primitives drawn at 2x and downsampled (smooth edges), every shape proportional to its size.
+- **The cloud has three UNEQUAL puffs** on a flat base. The first version had two equal round lobes side
+  by side, which read as a bust, not a cloud. Keep the asymmetry.
+- **The picture may shorten the place** ("Buenos Aires, Ciudad Autónoma de Buenos Aires, Argentina" →
+  "Buenos Aires, Argentina", then "…") so it never runs off the card or under the icon; the full place is
+  always in the data. Numbers round **half up** on both cards (Python's `round` gives 2.5 → 2).
 
 ## Default location = city-level, never home PII
 
@@ -75,4 +83,4 @@ geocode-then-forecast, and refused/error. `uv run pytest`. Behind the LAN TLS pr
 
 - **Alerts / air-quality / historical** — Open-Meteo has air-quality + archive APIs; add as tools if useful.
 - **Hourly forecast** — currently current + daily only.
-- **Richer card** — a bundled font + a background per condition/time-of-day if the default card feels plain.
+- **Richer card** — a background per condition/time-of-day if the card feels plain.

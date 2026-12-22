@@ -6,6 +6,7 @@ wide characters count 2), so a place name like 東京 doesn't break the frame.""
 from __future__ import annotations
 
 import datetime
+import math
 import unicodedata
 from typing import Any
 
@@ -104,10 +105,15 @@ def _fit(s: str, w: int) -> str:
     return out + "…" + " " * (w - 1 - used)
 
 
+def _round(v: float) -> int:
+    """Half up (2.5 -> 3), not Python's half-to-even (2.5 -> 2), so both cards show the same numbers."""
+    return math.floor(v + 0.5)
+
+
 def _num(v: Any, digits: int = 0) -> str:
     if v is None:
         return "--"
-    return f"{v:.{digits}f}" if digits else str(round(v))
+    return f"{v:.{digits}f}" if digits else str(_round(v))
 
 
 def _compass(deg: Any) -> str:

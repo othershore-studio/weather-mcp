@@ -65,6 +65,7 @@ in Claude Desktop.
 | `WEATHER_IMG_TTL` | `600` | Card link lifetime (seconds). |
 | `WEATHER_DEFAULT_LAT/LON/NAME` | Quito (city-level) | Fallback when a call gives neither place nor coords. **Not** home coordinates. |
 | `WEATHER_LANGUAGE` | `en` | Geocoding language. |
+| `WEATHER_CARD_FONT` | system font | TrueType font for the image card (e.g. a CJK font for CJK place names). |
 | `WEATHER_HTTP_TIMEOUT` | `15` | Seconds. |
 
 ## Docker
