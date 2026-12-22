@@ -18,7 +18,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .textcard import _compass, _round
+from .textcard import _compass, _round, place_variants
 
 W, H = 820, 420
 PAD = 28
@@ -179,12 +179,7 @@ def _fit_place(c: _Canvas, place: str, max_w: float) -> tuple[str, int]:
     """Largest size that fits; if even the smallest doesn't, drop the middle parts ("Buenos Aires,
     Ciudad Autónoma de Buenos Aires, Argentina" -> "Buenos Aires, Argentina"), then truncate. The full
     place is always in the data; this only shapes the picture."""
-    parts = [p.strip() for p in place.split(",") if p.strip()]
-    tries = [place]
-    if len(parts) > 2:
-        tries.append(f"{parts[0]}, {parts[-1]}")
-    if len(parts) > 1:
-        tries.append(parts[0])
+    tries = place_variants(place)
     for text in tries:
         for size in (34, 30, 27):
             if c.width(text, size) <= max_w:

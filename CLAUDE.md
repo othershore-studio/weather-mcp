@@ -43,7 +43,8 @@ as igepn-mcp / news-mcp.
   back to text with a `card_note` rather than being refused: the data is still what the caller wanted.
   The text card is box-drawing + pure-ASCII icons, measured in terminal cells (East-Asian wide characters
   count 2) so the frame stays aligned, and capped at 4 days to stay under 80 columns; the full forecast is
-  in the data. It costs a few hundred tokens of context, which is why it isn't sent alongside an image.
+  in the data. Daily condition names **wrap** onto extra lines instead of being cut ("Thunderstorm …" hid
+  the hail), and a long place shortens the same way as on the image card (`place_variants`). It costs a few hundred tokens of context, which is why it isn't sent alongside an image.
 - **Stateless** (standard §5): no cache, no DB. Inputs pass through verbatim; resolved coordinates + units
   are echoed so a result is reproducible. The caller owns any state.
 - **All four hints explicit** on both tools (standard §1): read-only, non-destructive, idempotent,

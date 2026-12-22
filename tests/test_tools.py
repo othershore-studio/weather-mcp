@@ -199,3 +199,19 @@ def test_image_card_renders_and_fits_long_place():
 def test_cards_round_half_up():
     from weather_mcp.textcard import _round
     assert (_round(2.5), _round(24.8), _round(-0.5), _round(3.4)) == (3, 25, 0, 3)
+
+
+def test_text_card_wraps_conditions_and_shortens_place():
+    from weather_mcp.textcard import render_text_card
+    data = {"units": {"temperature": "°C", "wind_speed": "km/h", "precipitation": "mm"},
+            "current": {"time": "2026-12-21T22:30", "temperature": 24.8, "is_day": False, "icon": "rain",
+                        "condition": "Slight rain showers"},
+            "daily": [{"date": "2026-12-21", "temp_max": 33, "temp_min": 22,
+                       "condition": "Thunderstorm with slight hail"},
+                      {"date": "2026-12-22", "temp_max": 29, "temp_min": 21, "condition": "Clear sky"}]}
+    card = render_text_card("Buenos Aires, Ciudad Autónoma de Buenos Aires, Argentina", data)
+    lines = card.splitlines()
+    assert "…" not in card                                     # nothing cut off
+    assert "hail" in card and "Buenos Aires, Argentina" in lines[1]
+    assert "Today" in card
+    assert len({_width(line) for line in lines}) == 1          # wrapping keeps the frame aligned

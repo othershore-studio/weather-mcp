@@ -105,6 +105,34 @@ def _fit(s: str, w: int) -> str:
     return out + "…" + " " * (w - 1 - used)
 
 
+def _wrap(s: str, w: int, max_lines: int = 3) -> list[str]:
+    """Word-wrap `s` into lines of at most `w` cells, so "Thunderstorm with slight hail" keeps the "hail"
+    instead of becoming "Thunderstorm …". Only text past `max_lines` (or a single word wider than `w`) is
+    cut, by _fit's ellipsis."""
+    lines: list[str] = []
+    for word in s.split():
+        if lines and _width(lines[-1]) + 1 + _width(word) <= w:
+            lines[-1] += " " + word
+        else:
+            lines.append(word)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines - 1] + [" ".join(lines[max_lines - 1:])]
+    return lines or [""]
+
+
+def place_variants(place: str) -> list[str]:
+    """Ever-shorter forms of a geocoded place, for a card that can't fit the full one:
+    "Buenos Aires, Ciudad Autónoma de Buenos Aires, Argentina" -> "Buenos Aires, Argentina" -> "Buenos Aires".
+    Both cards use it, so they shorten the same way. The full place is always in the data."""
+    parts = [p.strip() for p in place.split(",") if p.strip()]
+    out = [place]
+    if len(parts) > 2:
+        out.append(f"{parts[0]}, {parts[-1]}")
+    if len(parts) > 1:
+        out.append(parts[0])
+    return out
+
+
 def _round(v: float) -> int:
     """Half up (2.5 -> 3), not Python's half-to-even (2.5 -> 2), so both cards show the same numbers."""
     return math.floor(v + 0.5)
@@ -123,9 +151,11 @@ def _compass(deg: Any) -> str:
     return pts[int((float(deg) % 360) / 22.5 + 0.5) % 16]
 
 
-def _day_label(date: str | None) -> str:
+def _day_label(date: str | None, today: str | None = None) -> str:
     if not date:
         return ""
+    if today and date[:10] == today[:10]:
+        return "Today"
     try:
         return datetime.date.fromisoformat(date[:10]).strftime("%a %d")
     except ValueError:
@@ -160,16 +190,20 @@ def render_text_card(place: str, data: dict[str, Any]) -> str:
     ]
 
     lines = ["┌" + "─" * (inner + 2) + "┐"]
-    lines.append("│ " + _fit(place, inner) + " │")
+    name = next((v for v in place_variants(place) if _width(v) <= inner), place_variants(place)[-1])
+    lines.append("│ " + _fit(name, inner) + " │")
     lines.append("│ " + " " * inner + " │")
     for art, fact in zip(icon, facts):
         lines.append("│ " + _fit(f"{art}   {fact}", inner) + " │")
 
     if days:
         lines.append("├" + "┬".join("─" * (c + 2) for c in cols) + "┤")
+        today = (cur.get("time") or "")[:10] or None
+        conds = [_wrap(d.get("condition", ""), c) for d, c in zip(days, cols)]
+        depth = max(len(x) for x in conds)
         rows = [
-            [_day_label(d.get("date")) for d in days],
-            [d.get("condition", "") for d in days],
+            [_day_label(d.get("date"), today) for d in days],
+            *([x[i] if i < len(x) else "" for x in conds] for i in range(depth)),
             [f"{_num(d.get('temp_max'))}° / {_num(d.get('temp_min'))}°" for d in days],
             [f"{_num(d.get('precipitation_probability_max'))}% · {_num(d.get('precipitation_sum'), 1)} {pu}"
              for d in days],
